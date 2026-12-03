@@ -69,3 +69,4 @@ Thumbs.db
 .vscode/
 
 .playwright-mcp/
+static/guard.json
