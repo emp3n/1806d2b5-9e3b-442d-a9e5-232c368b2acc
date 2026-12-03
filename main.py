@@ -80,17 +80,15 @@ async def _shell_socket(websocket) -> None:
         await websocket.close(code=4401)
         return
     session = shellmod.manager().session(token)
+    wid, created = session.ensure()
+    if not wid:
+        await websocket.close(code=4409)
+        return
     live = session.live()
-    created = not live
     if created:
-        wid = session.add()
-        if not wid:
-            await websocket.close(code=4409)
-            return
         owned = {wid}
         retiring = {wid}   # this socket made it; it may retire it on exit
     else:
-        wid = session.attach()
         owned = {w.wid for w in live}
         retiring = set()   # adopted panes belong to the room, not this socket
     # One socket owns every pane opened from this tab. Keystrokes carry text
