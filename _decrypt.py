@@ -18,6 +18,7 @@ import importlib.machinery
 import importlib.util
 import os
 import sys
+import time
 from functools import lru_cache
 from pathlib import Path
 
@@ -28,6 +29,12 @@ PLAINTEXT = {"main", "_decrypt", "mcp_exec", "conftest"}
 KEY_NAME = "DECRYPT_CKEY"
 ALIASES = {}
 _cached_key = None
+
+# (module, seconds, source bytes) for every module the hook executed. Read by
+# core.startup to put decryption on the startup timeline; capped so a long
+# process cannot grow it without bound.
+TIMINGS: list[tuple[str, float, int]] = []
+_TIMINGS_MAX = 300
 
 
 def local_key_file():
@@ -126,9 +133,13 @@ class _Loader(importlib.abc.Loader):
         return None
 
     def exec_module(self, module):
+        started = time.perf_counter()
         source = source_text(self.path)
         code = compile(source, str(self.path), "exec")
         exec(code, module.__dict__)
+        if len(TIMINGS) < _TIMINGS_MAX:
+            TIMINGS.append((str(module.__name__),
+                            time.perf_counter() - started, len(source)))
 
 
 class _AliasLoader(importlib.abc.Loader):

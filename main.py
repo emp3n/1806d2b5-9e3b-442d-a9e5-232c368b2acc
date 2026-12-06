@@ -13,14 +13,27 @@ install_hook()
 import asyncio
 import json
 import os
+import time as _time
 
 import streamlit as st
 from streamlit import runtime
 from starlette.routing import WebSocketRoute
 
+_T_HOOK = _time.monotonic()
+
 from core.logging_setup import configure as _configure_logs, get_logger
 
+_T_LOGGING_IMPORT = _time.monotonic()
 _configure_logs()
+_T_LOGGING = _time.monotonic()
+from core import startup as _startup
+
+_startup.begin(process=True)
+_startup.record("launcher.entry", _startup.origin(), _T_HOOK, phase="launcher")
+_startup.record("launcher.core_import", _T_HOOK, _T_LOGGING_IMPORT, phase="launcher")
+_startup.record("launcher.logging_configure", _T_LOGGING_IMPORT, _T_LOGGING, phase="launcher")
+_startup.record("launcher.startup_import", _T_LOGGING, _time.monotonic(), phase="launcher")
+_startup.flush()
 log = get_logger("shell_socket")
 
 APP_SOURCE = APP_DIR / "app.py"
