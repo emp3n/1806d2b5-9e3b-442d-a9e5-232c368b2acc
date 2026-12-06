@@ -18,6 +18,11 @@ import streamlit as st
 from streamlit import runtime
 from starlette.routing import WebSocketRoute
 
+from core.logging_setup import configure as _configure_logs, get_logger
+
+_configure_logs()
+log = get_logger("shell_socket")
+
 APP_SOURCE = APP_DIR / "app.py"
 SHIM = APP_DIR / "_decrypted_app.py"
 
@@ -162,7 +167,7 @@ async def _shell_socket(websocket) -> None:
             except asyncio.TimeoutError:
                 pass
     except Exception as exc:  # noqa: BLE001 - a closed tab ends this socket, not the app
-        print(f"rd-shell socket {type(exc).__name__}: {exc}", flush=True)
+        log.warning("rd-shell socket %s: %s", type(exc).__name__, exc)
         return
     finally:
         # Only panes this socket created are retired. A reconnect adopts the
