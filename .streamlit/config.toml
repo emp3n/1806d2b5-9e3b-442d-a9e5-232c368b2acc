@@ -10,3 +10,10 @@ headless = true
 [browser]
 gatherUsageStats = false
 
+# Less chrome to flash before the first stylesheet lands: no Deploy button, no
+# toolbar, no sidebar navigation. The app draws its own header and dock, so
+# Streamlit's are only bare widgets in the first frames of a load.
+[client]
+toolbarMode = "minimal"
+showSidebarNavigation = false
+
