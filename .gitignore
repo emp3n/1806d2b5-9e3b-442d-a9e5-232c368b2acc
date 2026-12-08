@@ -30,6 +30,8 @@ static/state.json
 static/state.json.new
 static/shell-*.json
 static/shell-*.new
+static/client-diag.json
+static/client-diag.json.new
 .streamlit/secrets.toml
 cf-token
 .env
