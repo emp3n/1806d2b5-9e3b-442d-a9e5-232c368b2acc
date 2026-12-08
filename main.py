@@ -132,6 +132,13 @@ async def _shell_socket(websocket) -> None:
             for ident in list(owned):
                 window = session.get(ident)
                 if window is None:
+                    # Docs 38: the window vanished from the registry (guard
+                    # kill via note_kill pops it) — say so, or the client's
+                    # circle outlives the process forever.
+                    if ident not in reported_closed:
+                        reported_closed.add(ident)
+                        await websocket.send_json({
+                            "wid": ident, "closed": True})
                     owned.discard(ident)
                     continue
                 if window.exited.is_set() and ident not in reported_closed:
