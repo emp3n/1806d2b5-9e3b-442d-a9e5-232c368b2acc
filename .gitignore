@@ -72,3 +72,6 @@ Thumbs.db
 
 .playwright-mcp/
 static/guard.json
+# build output of tools/cluster/seal_agent.py: the sealed copies that
+# matter live in cluster/ and are committed per app.
+staging/
