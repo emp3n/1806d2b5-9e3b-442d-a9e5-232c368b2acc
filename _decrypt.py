@@ -114,10 +114,26 @@ def decrypt(blob, key=None):
         raise RuntimeError(KEY_NAME + " is invalid: cannot decrypt application code")
     stream = bytearray()
     counter = 0
+    # One HMAC object, copied per block: hmac.new() re-derives the ipad/opad
+    # from the key on every call, and the keystream is one 32-byte block per
+    # 32 bytes of source — 275k keys per full cold start, which was the whole
+    # cost of decryption. copy() keeps the derived pads and only hashes the
+    # message, and the digest is identical.
+    mac = hmac.new(enc_key, digestmod=hashlib.sha256)
     while len(stream) < len(cipher):
-        stream.extend(hmac.new(enc_key, nonce + counter.to_bytes(8, "big"), hashlib.sha256).digest())
+        block = mac.copy()
+        block.update(nonce)
+        block.update(counter.to_bytes(8, "big"))
+        stream.extend(block.digest())
         counter += 1
-    return bytes(a ^ b for a, b in zip(cipher, stream))
+    # XOR as two big integers, not as a generator over bytes. The generator
+    # ran one Python-level call per BYTE — 8.8M of them across the sealed
+    # modules — while this is a single C-level operation on the same bytes.
+    if not cipher:
+        return b""
+    stream = stream[:len(cipher)]
+    return (int.from_bytes(cipher, "big")
+            ^ int.from_bytes(stream, "big")).to_bytes(len(cipher), "big")
 
 
 def source_text(path):
