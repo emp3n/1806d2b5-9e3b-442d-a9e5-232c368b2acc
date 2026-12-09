@@ -113,6 +113,20 @@ async def _shell_socket(websocket) -> None:
     # ONLY: resizing the PTY on every character was what shredded the screen.
     last: dict[int, int] = {}
     reported_closed: set[int] = set()
+
+    def timing(snap: dict) -> dict:
+        """The PTY's own command timing, in every frame that describes a window.
+
+        run_ms is Enter byte -> next prompt, measured in core/shell.py beside
+        the PTY. The page paints it as the bar's number; it must arrive with
+        the first snapshot too, or a reconnect would show an empty readout
+        until the next command.
+        """
+        return {"run_ms": snap.get("run_ms") or 0.0,
+                "run_seq": snap.get("run_seq") or 0,
+                "run_state": snap.get("run_state") or "idle",
+                "last_ms": snap.get("last_ms") or 0.0}
+
     try:
         first = session.get(wid).snapshot(full_commands=True)
         # `reset` is true only when this socket genuinely created the pane. On
@@ -121,13 +135,15 @@ async def _shell_socket(websocket) -> None:
         await websocket.send_json({"wid": wid, "reset": created,
                                    "files": first["files"], "commands": first["commands"],
                                    "cwd": first["cwd"], "paths": first["paths"],
-                                   "dirs": first["dirs"], "home": first["home"]})
+                                   "dirs": first["dirs"], "home": first["home"],
+                                   **timing(first)})
         for other in (w for w in live if w.wid != wid):
             snap = other.snapshot(full_commands=True)
             await websocket.send_json({"wid": other.wid, "open": True,
                                        "files": snap["files"], "commands": snap["commands"],
                                        "cwd": snap["cwd"], "paths": snap["paths"],
-                                       "dirs": snap["dirs"], "home": snap["home"]})
+                                       "dirs": snap["dirs"], "home": snap["home"],
+                                       **timing(snap)})
         while True:
             for ident in list(owned):
                 window = session.get(ident)
@@ -153,6 +169,7 @@ async def _shell_socket(websocket) -> None:
                         "paths": payload["paths"], "dirs": payload["dirs"],
                         "home": payload["home"], "status": payload["status"],
                         "exit_code": payload["exit_code"],
+                        **timing(payload),
                         "env": shellmod.devenv.status()})
                     last[ident] = window.seq
             try:
